@@ -1243,7 +1243,7 @@ export default function Home() {
         {appState === 'loading' && (
           <div className="loading-screen">
             <div className="spinner"></div>
-            <h3>กำลังวิเคราะห์ไฟล์ PDF และสกัดข้อมูล...</h3>
+            <h3>กำลังดำเนินการ...</h3>
             <p style={{ color: 'var(--text-muted)', marginTop: '0.5rem', fontSize: '0.9rem' }}>
               ระบบกำลังดึงข้อมูล สรุปรายการ และคำนวณเบี้ยปรับสะสม
             </p>
