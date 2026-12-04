@@ -1162,3 +1162,60 @@ html.vt-active body * {
         scroll-behavior: auto !important;
     }
 }
+
+/* ── ช่องวันที่ไทย + ปฏิทินรายเดือน (docs/grill-2026-12-04-prefix-datepicker.md Q1) ── */
+.thai-date { position: relative; display: flex; flex-direction: column; }
+.thai-date input { padding-right: 2.6rem; }
+.thai-date-icon {
+    position: absolute; right: 1.1rem; top: 50%; transform: translateY(-50%);
+    color: var(--text-muted); pointer-events: none;
+}
+.thai-date-pop {
+    position: absolute; top: calc(100% + 6px); left: 0; z-index: 50;
+    width: 290px; padding: 0.8rem; border-radius: 16px;
+    background: #ffffff; border: 1px solid rgba(var(--accent-rgb), 0.12);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.14);
+}
+.thai-date-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
+.thai-date-head span { font-weight: 700; color: var(--text-main); }
+.thai-date-head button, .thai-date-foot button {
+    border: none; background: transparent; cursor: pointer; font-family: inherit;
+    color: var(--accent-primary); border-radius: 10px; padding: 0.35rem 0.6rem;
+}
+.thai-date-head button:hover, .thai-date-foot button:hover { background: rgba(var(--accent-rgb), 0.08); }
+.thai-date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.thai-date-wd { font-size: 0.75rem; color: var(--text-muted); padding: 0.25rem 0; }
+.thai-date-day {
+    border: none; background: transparent; cursor: pointer; font-family: inherit;
+    font-size: 0.9rem; color: var(--text-main); padding: 0.4rem 0; border-radius: 10px;
+}
+.thai-date-day:hover { background: rgba(var(--accent-rgb), 0.08); }
+.thai-date-day.is-today { box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.45); }
+.thai-date-day.is-selected { background: var(--accent-primary); color: #ffffff; font-weight: 700; }
+.thai-date-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 0.4rem; font-size: 0.75rem; color: var(--text-muted);
+}
+.thai-date-foot button { font-size: 0.8rem; font-weight: 700; }
+
+/* ── คำนำหน้าชื่อแยกช่อง สีส้มเตือนให้ตรวจ ไม่เปลี่ยนตามธีมแท็บ (grill 2026-12-04 Q2/Q3) ── */
+.person-name-row { display: flex; gap: 0.5rem; }
+.person-name-row > input { flex: 1; min-width: 0; }
+.person-title-box {
+    min-width: 6.5rem; padding: 0 0.5rem; flex: none; display: flex; align-items: center; justify-content: center;
+    background-color: var(--input-bg); border: 1px solid #ef9f27; border-radius: 14px;
+    box-sizing: border-box; cursor: text;
+}
+.form-group .person-title-box input.person-title {
+    background-color: #fac775; color: #412402; border: none; border-radius: 8px;
+    padding: 0.15rem 0.45rem; text-align: center; font-weight: 700; box-sizing: border-box;
+}
+.form-group .person-title-box input.person-title:focus { background-color: #fac775; box-shadow: 0 0 0 2px #ef9f27; }
+.person-title-hint { font-size: 0.8rem; color: #ba7517; font-weight: 600; padding-left: 2px; }
+.person-title-box { position: relative; }
+.person-title-measure {
+    position: absolute; visibility: hidden; white-space: pre; pointer-events: none;
+    font-size: 0.95rem; font-weight: 700; font-family: inherit;
+}
+/* ลูกศร datalist ของ Chrome กินที่ในแถบเหลืองจนตัวอักษรถูกตัด — ซ่อนไว้ รายการยังขึ้นตอนกด/พิมพ์ */
+.person-title::-webkit-calendar-picker-indicator { display: none !important; }

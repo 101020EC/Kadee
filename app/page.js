@@ -5,6 +5,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { thaiBahtText } from '@/app/lib/thaiBahtText';
+import { splitPersonTitle, joinPersonTitle } from '@/app/lib/personTitle';
+import ThaiDateInput from '@/app/components/ThaiDateInput';
+import PersonTitleInput from '@/app/components/PersonTitleInput';
 
 // เลขที่ใบเสร็จรับเงิน (MY VIS) ขึ้นต้นด้วยเลขชุดนี้เสมอ เช่น 5901-750001
 const RECEIPT_PREFIX = '5901';
@@ -14,6 +17,7 @@ const INITIAL_FORM = {
   customs_office: '',
   import_office: '',
   declaration_number: '',
+  person_title: '',
   person_name: '',
   passport_number: '',
   nationality: '',
@@ -493,9 +497,14 @@ export default function Home() {
         : 'หัวหน้าฝ่ายสืบสวนและปราบปราม';
       const activeDeptAbbr = approverSelection === 'approver_1' ? 'ฝคต' : 'ฝปป';
 
+      // คำนำหน้าชื่อแยกช่อง เน้นสีให้ตรวจ (PDF บางใบให้คำนำหน้าผิด) — grill 2026-12-04 Q2
+      const { title: personTitle, name: personName } = splitPersonTitle(extractedData.person_name);
+
       const mergedData = {
         ...INITIAL_FORM,
         ...extractedData,
+        person_title: personTitle,
+        person_name: personName,
         proposer_name: proposerName,
         proposer_position: proposerPosition,
         approver_name: activeApproverName,
@@ -683,6 +692,7 @@ export default function Home() {
 
       const payload = {
         ...data,
+        person_name: joinPersonTitle(data.person_title, data.person_name),
         vis_legal_name: visLegalName,
         vis_legal_position: visLegalPosition,
         vis_chief_name: visChiefName,
@@ -810,11 +820,10 @@ export default function Home() {
               หากไม่ใช่ สามารถแก้ไขวันที่ด้านล่างก่อนกดตกลง
             </p>
             <div className="form-group" style={{ marginBottom: '1.2rem' }}>
-              <input
-                type="text"
+              <ThaiDateInput
+                name="confirm_date"
                 value={confirmDialog.date}
                 onChange={(e) => setConfirmDialog(prev => ({ ...prev, date: e.target.value }))}
-                placeholder="เช่น 15 กรกฎาคม 2569"
               />
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.8rem' }}>
@@ -1308,13 +1317,20 @@ export default function Home() {
                 </div>
                 <div className="form-group">
                   <label>ชื่อผู้ขออนุญาต</label>
-                  <input 
-                    type="text" 
-                    name="person_name" 
-                    value={formData.person_name} 
-                    onChange={handleInputChange} 
-                    required 
-                  />
+                  <div className="person-name-row">
+                    {/* กรอบช่องสีปกติ สีเหลืองล้อมแค่ตัวคำนำหน้า (grill 2026-12-04 Q4) */}
+                    <PersonTitleInput value={formData.person_title} onChange={handleInputChange} />
+                    <input
+                      type="text"
+                      name="person_name"
+                      value={formData.person_name}
+                      onChange={handleInputChange}
+                      required
+                    />
+                  </div>
+                  <span className="person-title-hint">
+                    <i className="fa-solid fa-triangle-exclamation"></i> ตรวจคำนำหน้าชื่อ
+                  </span>
                 </div>
               </div>
 
@@ -1393,36 +1409,18 @@ export default function Home() {
               <div className="grid-2">
                 <div className="form-group">
                   <label>{activeSystem === 'thai_vehicle' ? 'วันที่นำยานพาหนะออกไปชั่วคราว' : 'วันนำเข้าชั่วคราว'}</label>
-                  <input 
-                    type="text" 
-                    name="import_date_th" 
-                    value={formData.import_date_th} 
-                    onChange={handleInputChange} 
-                    required 
-                  />
+                  <ThaiDateInput name="import_date_th" value={formData.import_date_th} onChange={handleInputChange} required />
                 </div>
                 <div className="form-group">
                   <label>{activeSystem === 'thai_vehicle' ? 'วันครบกำหนดสัญญาประกันจะนำกลับเข้าประเทศ' : 'วันครบกำหนดสัญญาประกันจะนำออกนอกประเทศ'}</label>
-                  <input 
-                    type="text" 
-                    name="due_date_th" 
-                    value={formData.due_date_th} 
-                    onChange={handleInputChange} 
-                    required 
-                  />
+                  <ThaiDateInput name="due_date_th" value={formData.due_date_th} onChange={handleInputChange} required />
                 </div>
               </div>
               <div className="grid-2">
                 <div className="form-group">
                   <label>{activeSystem === 'thai_vehicle' ? 'วันที่นำยานพาหนะกลับเข้ามาจริง' : 'วันที่นำยานพาหนะออกไปจริง'}</label>
                   {activeSystem === 'violation' ? (
-                    <input
-                      type="text"
-                      name="return_date_th"
-                      value={formData.return_date_th}
-                      onChange={handleInputChange}
-                      required
-                    />
+                    <ThaiDateInput name="return_date_th" value={formData.return_date_th} onChange={handleInputChange} required />
                   ) : (
                     <input
                       type="text"
@@ -1439,13 +1437,7 @@ export default function Home() {
                 </div>
                 <div className="form-group">
                   <label>วันที่ตัดบัญชี</label>
-                  <input 
-                    type="text" 
-                    name="doc_date_th" 
-                    value={formData.doc_date_th} 
-                    onChange={handleInputChange} 
-                    required 
-                  />
+                  <ThaiDateInput name="doc_date_th" value={formData.doc_date_th} onChange={handleInputChange} required />
                 </div>
               </div>
 

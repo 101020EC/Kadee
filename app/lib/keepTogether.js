@@ -91,6 +91,12 @@ export function keepPlateTogether(plate) {
   return plate.replace(/^(\s*[0-9]?[A-Za-zก-ฮ]{1,3})[ ]+([0-9]{1,4})(?![0-9])/, `$1${NBSP}$2`);
 }
 
+/** คำนำหน้าชื่อกับชื่อแรกติดกัน ("MR. AHMAD BIN ALI" → MR.␣AHMAD ไม่ตัดบรรทัด) — grill 2026-12-04 P1 */
+export function keepTitleTogether(name) {
+  if (typeof name !== 'string') return name;
+  return name.replace(/^(\s*(?:MRS|MR|MS|MISS|DR)\.?)[ ]+(?=\S)/i, `$1${NBSP}`);
+}
+
 /** ใช้หลัง doc.render(): แก้ word/document.xml ใน zip ของ docxtemplater */
 export function postProcessDocx(zip) {
   const f = zip.file('word/document.xml');
