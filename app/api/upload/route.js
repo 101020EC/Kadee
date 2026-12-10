@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { logEvent } from '@/app/lib/logger';
+import { closedResponse } from '@/app/lib/gate';
 import { thaiBahtText } from '@/app/lib/thaiBahtText';
 
 // เลขที่ใบเสร็จรับเงิน (MY VIS) ขึ้นต้นด้วยเลขชุดนี้เสมอ เช่น 5901-750001
@@ -69,6 +70,10 @@ export async function POST(request) {
     file = formData.get('file');
     proposerName = formData.get('proposer_name') || '';
     system = formData.get('system') || '';
+
+    // grill 2026-12-10 (customshub D134): closed by the usage schedule → the quota answer, after the PDF was sent (owner's Q2)
+    const closed = await closedResponse(request, 'upload', proposerName);
+    if (closed) return closed;
     
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });

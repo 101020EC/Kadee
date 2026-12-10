@@ -4,6 +4,7 @@ import path from 'path';
 import { FieldValue } from 'firebase-admin/firestore';
 import { db, firebaseStatus } from '@/app/lib/firebaseAdmin';
 import { escapeHtml, sendTelegramMessage } from '@/app/lib/logger';
+import { closedResponse } from '@/app/lib/gate';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +50,16 @@ async function notifySettingsChanged(before, after, changedBy) {
     .filter(key => (before[key] ?? '') !== (after[key] ?? ''))
     .map(key => `• <b>${FIELD_LABELS[key]}:</b> ${escapeHtml(before[key] || '(ว่าง)')} → ${escapeHtml(after[key] || '(ว่าง)')}`);
   if (lines.length === 0) return;
+
+  // grill 2026-12-10 Q6: the name change also goes into app_logs (shown in customshub › Setting › แอปพลิเคชัน › Kadeepd)
+  try {
+    if (db) await db.collection('app_logs').add({
+      proposer_name: changedBy || null, template: null, event: 'names', status: 'success',
+      detail: { changes: Object.keys(FIELD_LABELS).filter(key => (before[key] ?? '') !== (after[key] ?? ''))
+        .map(key => `${FIELD_LABELS[key]}: ${before[key] || '(ว่าง)'} → ${after[key] || '(ว่าง)'}`) },
+      error: null, created_at: new Date().toISOString(),
+    });
+  } catch (e) { console.warn('names log failed:', e.message); }
 
   const timeStr = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
   await sendTelegramMessage(
@@ -117,6 +128,9 @@ export async function POST(request) {
     if (!data) {
       return NextResponse.json({ error: 'ไม่มีข้อมูลส่งมา' }, { status: 400 });
     }
+    // grill 2026-12-10 Q3: the shared names cannot be changed while Kadee is closed
+    const closed = await closedResponse(request, 'settings_save', data.changed_by || '');
+    if (closed) return closed;
 
     const payload = {
       approver_1_name: data.approver_1_name !== undefined ? data.approver_1_name : DEFAULT_VIS_SETTINGS.approver_1_name,

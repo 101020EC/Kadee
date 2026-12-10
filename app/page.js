@@ -66,6 +66,18 @@ function filePlatePart(plate) {
   return joined.replace(/[\/\\:*?"<>|]/g, '');
 }
 
+// grill 2026-12-10 (customshub D134): one id per browser, so the closed-time Telegram counts devices (≤ 5 a day each)
+function kadeeDevice() {
+  try {
+    let id = localStorage.getItem('kadee_device_id');
+    if (!/^[\w-]{8,64}$/.test(id || '')) {
+      id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+      localStorage.setItem('kadee_device_id', id);
+    }
+    return id;
+  } catch { return ''; }
+}
+
 // ลำดับแท็บ ใช้ทั้งวาดปุ่มและคำนวณตำแหน่งแคปซูลที่ไถล (--tab-index)
 const SYSTEMS = [
   { key: 'thai_vehicle', label: 'รถไทย' },
@@ -79,6 +91,7 @@ export default function Home() {
   const [file, setFile] = useState(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
+  const [quotaOpen, setQuotaOpen] = useState(false); // grill 2026-12-10: the sad-sloth "quota" popup while Kadee is closed
   const configPanelRef = useRef(null);
 
   useEffect(() => {
@@ -480,11 +493,13 @@ export default function Home() {
     try {
       const response = await fetch('/api/upload', {
         method: 'POST',
+        headers: { 'X-Device-Id': kadeeDevice() },
         body: uploadFormData
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
+        if (response.status === 429 && errorData.quota) { setAppState('upload'); setQuotaOpen(true); return; } // closed (D134)
         throw new Error(errorData.error || 'วิเคราะห์ไฟล์ล้มเหลว');
       }
 
@@ -708,13 +723,15 @@ export default function Home() {
       const response = await fetch('/api/generate', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'X-Device-Id': kadeeDevice()
         },
         body: JSON.stringify(payload)
       });
 
       if (!response.ok) {
-        const errData = await response.json();
+        const errData = await response.json().catch(() => ({}));
+        if (response.status === 429 && errData.quota) { setQuotaOpen(true); return; } // closed (D134)
         throw new Error(errData.error || 'ไม่สามารถสร้างบันทึกข้อความได้');
       }
 
@@ -929,7 +946,19 @@ export default function Home() {
 
             {/* Configuration Panel */}
             <div className="config-panel" ref={configPanelRef}>
-              <div className="config-header" onClick={() => setShowConfig(!showConfig)}>
+              <div className="config-header" onClick={async () => {
+                if (showConfig) { setShowConfig(false); return; }
+                // grill 2026-12-10 Q3: closed → the quota popup instead of the names panel (asked each time; offline → opens)
+                try {
+                  const r = await fetch('/api/attempt', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-Device-Id': kadeeDevice() },
+                    body: JSON.stringify({ kind: 'settings', proposer_name: proposerName })
+                  });
+                  if (r.status === 429) { setQuotaOpen(true); return; }
+                } catch { /* network down: open as before */ }
+                setShowConfig(true);
+              }}>
                 <span>
                   <i className="fa-solid fa-sliders" style={{ marginRight: '8px' }}></i>
                   ตั้งค่า
@@ -1195,7 +1224,7 @@ export default function Home() {
                           try {
                             const cloudRes = await fetch('/api/vis-settings', {
                               method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
+                              headers: { 'Content-Type': 'application/json', 'X-Device-Id': kadeeDevice() },
                               body: JSON.stringify({
                                 approver_1_name: approver1Name,
                                 approver_2_name: approver2Name,
@@ -1211,6 +1240,7 @@ export default function Home() {
                               })
                             });
                             const cloudData = await cloudRes.json().catch(() => null);
+                            if (cloudRes.status === 429 && cloudData?.quota) { setShowConfig(false); setQuotaOpen(true); return; } // closed (D134)
                             const savedToCloud = cloudRes.ok && cloudData?.success && cloudData.cloud === true;
                             setCloudSyncOk(savedToCloud);
 
@@ -1596,6 +1626,29 @@ export default function Home() {
           </div>
         )}
       </div>
+
+      {/* grill 2026-12-10 (customshub D134): Kadee closed by the usage schedule — looks like an AI quota-out; ปิด only, no date */}
+      {quotaOpen && (
+        <div role="dialog" aria-modal="true" style={{
+          position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(5px)',
+          WebkitBackdropFilter: 'blur(5px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16
+        }}>
+          <div style={{ background: '#fff', borderRadius: 22, maxWidth: 380, width: '100%', padding: '28px 24px', boxShadow: '0 20px 50px rgba(0,0,0,0.3)', textAlign: 'center' }}>
+            <img src="/sad_sloth.jpg" alt="Sad Sloth" style={{ width: 130, height: 130, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 14px', display: 'block', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', border: '3px solid #fff' }} />
+            <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem', fontWeight: 700, color: '#111827' }}>Free API Quota Limit Reached 🦥</h3>
+            <p style={{ margin: '0 0 8px', fontSize: '0.95rem', color: '#374151', lineHeight: 1.5, fontWeight: 600 }}>
+              Sorry, the free AI daily quota limit has been exhausted. Please try again later!
+            </p>
+            <p style={{ margin: '0 0 20px', fontSize: '0.85rem', color: '#6B7280', lineHeight: 1.4 }}>
+              (โควต้าใช้งานฟรีหมดแล้ว กรุณาลองใหม่ภายหลังครับ)
+            </p>
+            <button type="button" onClick={() => setQuotaOpen(false)} style={{
+              width: '100%', background: '#F3F4F6', color: '#4B5563', border: '1px solid #D1D5DB', borderRadius: 12,
+              padding: 10, fontWeight: 600, fontSize: '1rem', cursor: 'pointer'
+            }}>ปิด</button>
+          </div>
+        </div>
+      )}
 
       {/* Template Management Modal Overlay */}
       {showTemplateModal && (

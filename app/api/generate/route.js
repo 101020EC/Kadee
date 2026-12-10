@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { logEvent } from '@/app/lib/logger';
+import { closedResponse } from '@/app/lib/gate';
 import { getTemplateBuffer } from '@/app/lib/templateCache';
 import PizZip from 'pizzip';
 import Docxtemplater from 'docxtemplater';
@@ -19,6 +20,9 @@ export async function POST(request) {
     if (!data) {
       return NextResponse.json({ error: 'No data provided' }, { status: 400 });
     }
+    // grill 2026-12-10 (customshub D134): a form left open from before the window closed stops here too
+    const closed = await closedResponse(request, 'generate', data.proposer_name || '');
+    if (closed) return closed;
     
     // ฝั่งเว็บส่งมาแค่ชื่อระบบ เซิร์ฟเวอร์เลือกไฟล์เอง ไม่ดึง URL ที่ผู้ใช้ส่งมา
     const templateType = TEMPLATES[data.system] ? data.system : 'violation';
