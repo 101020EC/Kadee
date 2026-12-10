@@ -1,5 +1,7 @@
 # Grill 2026-12-10 — /setting: usage schedule (7 of every 28 days), log
 
+**Status: LIVE 2026-12-10** — weight-report 733d842, Kadee 00d876f, customshub de0d886 (Hub secret KADEE_SA set). Checked live: Kadee closed → 429 + app_logs row; weight-report open; Hub Setting › แอปพลิเคชัน reads both apps. Incident same day: Kadee service account firebase-adminsdk-fbsvc lost its IAM roles (PERMISSION_DENIED on every Firestore call, both keys) — fixed by re-granting "Firebase Admin SDK Administrator Service Agent" + "Service Account Token Creator".
+
 Paired with weight-report `GRILL_PLAN_V42.md` (same schedule design; weight-report also gets Manual switches + Gemini settings).
 
 ## Owner's ask
