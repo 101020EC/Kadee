@@ -1219,3 +1219,7 @@ html.vt-active body * {
 }
 /* ลูกศร datalist ของ Chrome กินที่ในแถบเหลืองจนตัวอักษรถูกตัด — ซ่อนไว้ รายการยังขึ้นตอนกด/พิมพ์ */
 .person-title::-webkit-calendar-picker-indicator { display: none !important; }
+
+/* 2026-12-10: ตั้งค่า while Kadee is closed by the schedule — grey, not clickable */
+.config-header.off, .card.upload-card .config-header.off { opacity: .45; cursor: not-allowed; filter: grayscale(1); }
+.config-header.off:hover, .card.upload-card .config-header.off:hover { background: transparent; color: var(--text-muted); }

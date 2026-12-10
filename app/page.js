@@ -91,8 +91,18 @@ export default function Home() {
   const [file, setFile] = useState(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
-  const [quotaOpen, setQuotaOpen] = useState(false); // grill 2026-12-10: the sad-sloth "quota" popup while Kadee is closed
+  const [quotaOpen, setQuotaOpen] = useState(false);
+  const [configLocked, setConfigLocked] = useState(false); // closed → ตั้งค่า greyed out, no popup, no alert (2026-12-10 owner) // grill 2026-12-10: the sad-sloth "quota" popup while Kadee is closed
   const configPanelRef = useRef(null);
+  useEffect(() => {
+    // Ask quietly on load and whenever the page comes back (a tab left open across the opening day). Offline → unlocked as before.
+    const check = () => fetch('/api/attempt', { cache: 'no-store' }).then(r => r.json())
+      .then(d => { setConfigLocked(d.open === false); if (d.open === false) setShowConfig(false); }).catch(() => {});
+    check();
+    const onVis = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   useEffect(() => {
     if (showConfig && configPanelRef.current) {
@@ -946,18 +956,9 @@ export default function Home() {
 
             {/* Configuration Panel */}
             <div className="config-panel" ref={configPanelRef}>
-              <div className="config-header" onClick={async () => {
-                if (showConfig) { setShowConfig(false); return; }
-                // grill 2026-12-10 Q3: closed → the quota popup instead of the names panel (asked each time; offline → opens)
-                try {
-                  const r = await fetch('/api/attempt', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Device-Id': kadeeDevice() },
-                    body: JSON.stringify({ kind: 'settings', proposer_name: proposerName })
-                  });
-                  if (r.status === 429) { setQuotaOpen(true); return; }
-                } catch { /* network down: open as before */ }
-                setShowConfig(true);
+              <div className={`config-header${configLocked ? ' off' : ''}`} aria-disabled={configLocked || undefined} onClick={() => {
+                if (configLocked) return; // closed: greyed out, does nothing (2026-12-10 owner)
+                setShowConfig(!showConfig);
               }}>
                 <span>
                   <i className="fa-solid fa-sliders" style={{ marginRight: '8px' }}></i>
