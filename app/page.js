@@ -1636,7 +1636,7 @@ export default function Home() {
         }}>
           <div style={{ background: '#fff', borderRadius: 22, maxWidth: 380, width: '100%', padding: '28px 24px', boxShadow: '0 20px 50px rgba(0,0,0,0.3)', textAlign: 'center' }}>
             <img src="/sad_sloth.jpg" alt="Sad Sloth" style={{ width: 130, height: 130, borderRadius: '50%', objectFit: 'cover', margin: '0 auto 14px', display: 'block', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', border: '3px solid #fff' }} />
-            <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem', fontWeight: 700, color: '#111827' }}>Free API Quota Limit Reached 🦥</h3>
+            <h3 style={{ margin: '0 0 10px', fontSize: '1.2rem', fontWeight: 700, color: '#111827' }}>Free API Quota Limit Reached</h3>
             <p style={{ margin: '0 0 8px', fontSize: '0.95rem', color: '#374151', lineHeight: 1.5, fontWeight: 600 }}>
               Sorry, the free AI daily quota limit has been exhausted. Please try again later!
             </p>
