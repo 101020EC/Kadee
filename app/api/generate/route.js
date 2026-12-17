@@ -43,8 +43,11 @@ export async function POST(request) {
     });
     
     // Render the document (replace all {{variable}} placeholders)
+    // grill 2026-12-17 D1: ตัวย่อหน้าเลขแฟ้มคดีมาจากฟอร์มแล้ว (เดิมฝังในแม่แบบ) — หน้าเว็บเก่าที่ยังเปิดค้างไม่ส่งมา ใช้ ดปบ.ร.
+    const casePrefix = typeof data.case_prefix === 'string' ? data.case_prefix.trim() : 'ดปบ.ร.';
     doc.render({
       ...data,
+      case_prefix: casePrefix,
       vehicle_plate: keepPlateTogether(data.vehicle_plate),
       person_name: keepTitleTogether(data.person_name)
     });
@@ -63,7 +66,7 @@ export async function POST(request) {
 
     await logEvent('generate', 'success', {
       template: templateName,
-      case_number: data.case_number,
+      case_number: data.case_number ? `${casePrefix}${data.case_number}` : data.case_number,
       declaration_number: data.declaration_number,
       doc_date: data.doc_date_th || data.doc_date,
       proposer_name: data.proposer_name

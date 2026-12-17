@@ -8,11 +8,20 @@ import { thaiBahtText } from '@/app/lib/thaiBahtText';
 import { splitPersonTitle, joinPersonTitle } from '@/app/lib/personTitle';
 import ThaiDateInput from '@/app/components/ThaiDateInput';
 import PersonTitleInput from '@/app/components/PersonTitleInput';
+import CasePrefixInput from '@/app/components/CasePrefixInput';
 
 // เลขที่ใบเสร็จรับเงิน (MY VIS) ขึ้นต้นด้วยเลขชุดนี้เสมอ เช่น 5901-750001
 const RECEIPT_PREFIX = '5901';
 
+// ตัวย่อหน้าเลขแฟ้มคดี (รถไทย / MY ผิดพิธีการ) — ค่าเริ่มต้นแก้ได้ในตั้งค่า ใช้ร่วมทุกเครื่อง (grill 2026-12-17 D6)
+const DEFAULT_CASE_PREFIX = 'ดปบ.ร.';
+const DEFAULT_APPROVER_POSITIONS = {
+  approver_1: 'หัวหน้าฝ่ายควบคุมและตรวจสอบทางศุลกากร',
+  approver_2: 'หัวหน้าฝ่ายสืบสวนและปราบปราม'
+};
+
 const INITIAL_FORM = {
+  case_prefix: DEFAULT_CASE_PREFIX,
   case_number: '',
   customs_office: '',
   import_office: '',
@@ -118,6 +127,10 @@ export default function Home() {
   const [approverSelection, setApproverSelection] = useState('approver_1'); // 'approver_1' | 'approver_2'
   const [approver1Name, setApprover1Name] = useState('นายวรวุฒิ สุภชัยพานิชพงศ์');
   const [approver2Name, setApprover2Name] = useState('นางสาวปิลันธนา ไตรทิพพิสมัย');
+  // grill 2026-12-17 D6/D7: ใช้ร่วมทุกเครื่องเหมือนชื่อผู้อนุมัติ
+  const [approver1Position, setApprover1Position] = useState(DEFAULT_APPROVER_POSITIONS.approver_1);
+  const [approver2Position, setApprover2Position] = useState(DEFAULT_APPROVER_POSITIONS.approver_2);
+  const [casePrefix, setCasePrefix] = useState(DEFAULT_CASE_PREFIX);
 
   // VIS-specific Officer Settings
   const [visLegalName, setVisLegalName] = useState('นายสุทิน ภูเดช');
@@ -170,6 +183,12 @@ export default function Home() {
     
     const savedApp2Name = localStorage.getItem('approver_2_name');
     if (savedApp2Name) setApprover2Name(savedApp2Name);
+    const savedApp1Pos = localStorage.getItem('approver_1_position');
+    if (savedApp1Pos) setApprover1Position(savedApp1Pos);
+    const savedApp2Pos = localStorage.getItem('approver_2_position');
+    if (savedApp2Pos) setApprover2Position(savedApp2Pos);
+    const savedCasePrefix = localStorage.getItem('case_prefix');
+    if (savedCasePrefix) setCasePrefix(savedCasePrefix);
 
     // VIS persistent settings
     const savedVisLegalName = localStorage.getItem('vis_legal_name');
@@ -208,6 +227,18 @@ export default function Home() {
           if (d.approver_2_name) {
             setApprover2Name(d.approver_2_name);
             localStorage.setItem('approver_2_name', d.approver_2_name);
+          }
+          if (d.approver_1_position) {
+            setApprover1Position(d.approver_1_position);
+            localStorage.setItem('approver_1_position', d.approver_1_position);
+          }
+          if (d.approver_2_position) {
+            setApprover2Position(d.approver_2_position);
+            localStorage.setItem('approver_2_position', d.approver_2_position);
+          }
+          if (d.case_prefix) {
+            setCasePrefix(d.case_prefix);
+            localStorage.setItem('case_prefix', d.case_prefix);
           }
           if (d.vis_chief_name) {
             setVisChiefName(d.vis_chief_name);
@@ -517,9 +548,7 @@ export default function Home() {
       
       // Auto-merge with persistent configurations
       const activeApproverName = approverSelection === 'approver_1' ? approver1Name : approver2Name;
-      const activeApproverPosition = approverSelection === 'approver_1'
-        ? 'หัวหน้าฝ่ายควบคุมและตรวจสอบทางศุลกากร'
-        : 'หัวหน้าฝ่ายสืบสวนและปราบปราม';
+      const activeApproverPosition = approverSelection === 'approver_1' ? approver1Position : approver2Position;
       const activeDeptAbbr = approverSelection === 'approver_1' ? 'ฝคต' : 'ฝปป';
 
       // คำนำหน้าชื่อแยกช่อง เน้นสีให้ตรวจ (PDF บางใบให้คำนำหน้าผิด) — grill 2026-12-04 Q2
@@ -530,6 +559,7 @@ export default function Home() {
         ...extractedData,
         person_title: personTitle,
         person_name: personName,
+        case_prefix: casePrefix || DEFAULT_CASE_PREFIX,
         proposer_name: proposerName,
         proposer_position: proposerPosition,
         approver_name: activeApproverName,
@@ -585,15 +615,19 @@ export default function Home() {
     }
 
     // Automatically change department abbreviation if approver position changes
+    // ตำแหน่งแก้ได้ในตั้งค่าแล้ว (grill 2026-12-17 D7) จึงเทียบกับตำแหน่งในตั้งค่าก่อน แล้วค่อยเดาจากคำว่า สืบสวน/ควบคุม
+    // ถ้าไม่ตรงอะไรเลย คงอักษรย่อเดิมไว้ ไม่เปลี่ยนเป็น ฝคต. เอง
     if (name === 'approver_position') {
-      let deptAbbr = 'ฝคต';
-      if (value.includes('สืบสวน')) {
-        deptAbbr = 'ฝปป';
-      }
+      const v = value.trim();
+      let deptAbbr = null;
+      if (v && v === approver2Position.trim()) deptAbbr = 'ฝปป';
+      else if (v && v === approver1Position.trim()) deptAbbr = 'ฝคต';
+      else if (v.includes('สืบสวน')) deptAbbr = 'ฝปป';
+      else if (v.includes('ควบคุม')) deptAbbr = 'ฝคต';
       setFormData(prev => ({
         ...prev,
         [name]: value,
-        dept_abbr: deptAbbr
+        ...(deptAbbr ? { dept_abbr: deptAbbr } : {})
       }));
     } else {
       setFormData(prev => ({
@@ -640,7 +674,7 @@ export default function Home() {
     ];
 
     if (activeSystem === 'violation' || activeSystem === 'thai_vehicle') {
-      requiredFields.push('case_number');
+      requiredFields.push('case_prefix', 'case_number');
     }
     if (activeSystem === 'violation') {
       // มีเฉพาะ MY ผิดพิธีการที่ใช้วันที่นำยานพาหนะออกไปจริงในเอกสาร
@@ -969,218 +1003,90 @@ export default function Home() {
               {showConfig && (
                 <div className="config-body" style={{ marginTop: '1.5rem' }}>
 
-                  {/* สถานะการซิงก์ — บอกว่าค่าที่บันทึกจะไปถึงเครื่องอื่นหรือไม่ */}
-                  {cloudSyncOk !== null && (
-                    <div style={{
-                      display: 'flex',
-                      alignItems: cloudSyncOk ? 'center' : 'flex-start',
-                      alignSelf: cloudSyncOk ? 'flex-start' : 'stretch',
-                      gap: '8px',
-                      maxWidth: '100%',
-                      padding: cloudSyncOk ? '0.35rem 0.75rem' : '0.6rem 0.9rem',
-                      marginBottom: cloudSyncOk ? 0 : '1.2rem',
-                      borderRadius: '10px',
-                      fontSize: '0.8rem',
-                      lineHeight: 1.5,
-                      background: cloudSyncOk ? 'rgba(var(--accent-rgb), 0.12)' : 'rgba(234, 179, 8, 0.15)',
-                      color: cloudSyncOk ? 'var(--accent-primary)' : '#b45309'
-                    }}>
-                      <i className={cloudSyncOk ? 'fa-solid fa-cloud-arrow-up' : 'fa-solid fa-triangle-exclamation'} style={{ marginTop: cloudSyncOk ? 0 : '2px' }}></i>
-                      <span>
-                        {cloudSyncOk
-                          ? 'Cloud Synced'
-                          : 'ยังไม่ได้เชื่อมต่อระบบ Cloud — กดบันทึกแล้วค่าจะอยู่เฉพาะเครื่องนี้ เครื่องอื่นจะยังเห็นค่าเดิม'}
-                      </span>
+                  {/* grill 2026-12-17 D7: แบ่ง 2 การ์ด — เฉพาะเครื่องนี้ / ใช้ร่วมทุกเครื่อง */}
+                  <section className="set-card">
+                    <div className="set-card-head">
+                      <span className="set-card-title"><i className="fa-solid fa-user-pen"></i> ผู้เสนอรายงาน</span>
+                      <span className="set-pill">เฉพาะเครื่องนี้</span>
                     </div>
-                  )}
+                    <div className="set-grid">
+                      <label className="set-field">
+                        <span>ชื่อ</span>
+                        <input type="text" value={proposerName} onChange={handlePropNameChange} placeholder="เช่น นายทด ลอง" />
+                      </label>
+                      <label className="set-field">
+                        <span>ตำแหน่ง</span>
+                        <select value={proposerPosition} onChange={handlePropPosChange}>
+                          <option value="นักวิชาการศุลกากรชำนาญการ">นักวิชาการศุลกากรชำนาญการ</option>
+                          <option value="นักวิชาการศุลกากรปฏิบัติการ">นักวิชาการศุลกากรปฏิบัติการ</option>
+                        </select>
+                      </label>
+                      <label className="set-field">
+                        <span>เสนอผ่าน</span>
+                        <select value={approverSelection} onChange={e => handleAppSelectionChange(e.target.value)}>
+                          <option value="approver_1">ฝคต.</option>
+                          <option value="approver_2">ฝปป.</option>
+                        </select>
+                      </label>
+                    </div>
+                  </section>
 
-                  {/* Proposer settings */}
-                  <h4 style={{ fontSize: '0.9rem', color: 'var(--accent-primary)', marginBottom: '0.8rem', fontWeight: '700' }}>
-                    <i className="fa-solid fa-user-pen" style={{ marginRight: '6px' }}></i> ข้อมูลเจ้าหน้าที่ผู้เสนอรายงาน
-                  </h4>
-                  <div className="grid-2" style={{ marginBottom: '1.5rem' }}>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label style={{ fontSize: '0.85rem' }}>ชื่อผู้เสนอรายงาน:</label>
-                      <input 
-                        type="text" 
-                        value={proposerName}
-                        onChange={handlePropNameChange}
-                        placeholder="เช่น นายทด ลอง"
-                        style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
-                      />
-                    </div>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label style={{ fontSize: '0.85rem' }}>ตำแหน่งผู้เสนอรายงาน:</label>
-                      <select 
-                        value={proposerPosition}
-                        onChange={handlePropPosChange}
-                        style={{
-                          backgroundColor: 'var(--input-bg)',
-                          border: '1px solid var(--input-border)',
-                          borderRadius: '10px',
-                          padding: '0.4rem 0.8rem',
-                          color: 'var(--text-main)',
-                          fontSize: '0.85rem',
-                          fontFamily: 'inherit'
-                        }}
-                      >
-                        <option value="นักวิชาการศุลกากรชำนาญการ">นักวิชาการศุลกากรชำนาญการ</option>
-                        <option value="นักวิชาการศุลกากรปฏิบัติการ">นักวิชาการศุลกากรปฏิบัติการ</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Approver settings */}
-                  <h4 style={{ fontSize: '0.9rem', color: 'var(--accent-primary)', marginBottom: '0.8rem', fontWeight: '700' }}>
-                    <i className="fa-solid fa-signature" style={{ marginRight: '6px' }}></i> ข้อมูลผู้อนุมัติรายงาน (เลือกและแก้ไขชื่อได้)
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', marginBottom: '1.5rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-                      <input 
-                        type="radio" 
-                        id="select_app_1"
-                        checked={approverSelection === 'approver_1'}
-                        onChange={() => handleAppSelectionChange('approver_1')}
-                        style={{ cursor: 'pointer', width: '18px', height: '18px' }}
-                      />
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                        <label htmlFor="select_app_1" style={{ cursor: 'pointer', fontWeight: '700', fontSize: '0.85rem' }}>
-                          หัวหน้าฝ่ายควบคุมและตรวจสอบทางศุลกากร (ฝคต.)
-                        </label>
-                        <input 
-                          type="text"
-                          value={approver1Name}
-                          onChange={handleApp1NameChange}
-                          placeholder="ชื่อหัวหน้าฝ่ายควบคุมและตรวจสอบฯ"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
-                        />
-                      </div>
+                  <section className="set-card">
+                    <div className="set-card-head">
+                      <span className="set-card-title"><i className="fa-solid fa-cloud"></i> ใช้ร่วมทุกเครื่อง</span>
+                      {cloudSyncOk === false && (
+                        <span className="set-pill warn" title="กดบันทึกแล้วค่าจะอยู่เฉพาะเครื่องนี้ เครื่องอื่นจะยังเห็นค่าเดิม">
+                          <i className="fa-solid fa-triangle-exclamation"></i> ยังไม่เชื่อม Cloud
+                        </span>
+                      )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-                      <input 
-                        type="radio" 
-                        id="select_app_2"
-                        checked={approverSelection === 'approver_2'}
-                        onChange={() => handleAppSelectionChange('approver_2')}
-                        style={{ cursor: 'pointer', width: '18px', height: '18px' }}
-                      />
-                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                        <label htmlFor="select_app_2" style={{ cursor: 'pointer', fontWeight: '700', fontSize: '0.85rem' }}>
-                          หัวหน้าฝ่ายสืบสวนและปราบปราม (ฝปป.)
-                        </label>
-                        <input 
-                          type="text"
-                          value={approver2Name}
-                          onChange={handleApp2NameChange}
-                          placeholder="ชื่อหัวหน้าฝ่ายสืบสวนและปราบปราม"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* VIS-specific roles settings */}
-                  <h4 style={{ fontSize: '0.9rem', color: 'var(--accent-primary)', marginBottom: '0.8rem', marginTop: '1.5rem', fontWeight: '700' }}>
-                    <i className="fa-solid fa-users-gear" style={{ marginRight: '6px' }}></i> ข้อมูลเจ้าหน้าที่ระบบ MY VIS (กำหนดและแก้ไขได้)
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
-                    {/* 1. นายด่าน */}
-                    <div className="grid-2">
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ชื่อนายด่าน:</label>
-                        <input 
-                          type="text" 
-                          value={visChiefName} 
-                          onChange={e => setVisChiefName(e.target.value)} 
-                          placeholder="เช่น นายหะริน หอวัง"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ตำแหน่งนายด่าน:</label>
-                        <input 
-                          type="text" 
-                          value={visChiefPosition} 
-                          onChange={e => setVisChiefPosition(e.target.value)} 
-                          placeholder="เช่น นายด่านศุลกากรปาดังเบซาร์"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
+                    <div className="set-sub">รถไทย · MY ผิดพิธีการ</div>
+                    <div className="set-grid">
+                      <label className="set-field">
+                        <span>ตัวย่อหน้าเลขแฟ้มคดี</span>
+                        <input type="text" className="set-prefix" value={casePrefix} onChange={e => setCasePrefix(e.target.value)} placeholder={DEFAULT_CASE_PREFIX} />
+                      </label>
+                      <div className="set-field" aria-hidden="true"></div>
+                      <label className="set-field">
+                        <span>หน.ฝคต. — ชื่อ</span>
+                        <input type="text" value={approver1Name} onChange={handleApp1NameChange} />
+                      </label>
+                      <label className="set-field">
+                        <span>ตำแหน่ง</span>
+                        <input type="text" value={approver1Position} onChange={e => setApprover1Position(e.target.value)} placeholder={DEFAULT_APPROVER_POSITIONS.approver_1} />
+                      </label>
+                      <label className="set-field">
+                        <span>หน.ฝปป. — ชื่อ</span>
+                        <input type="text" value={approver2Name} onChange={handleApp2NameChange} />
+                      </label>
+                      <label className="set-field">
+                        <span>ตำแหน่ง</span>
+                        <input type="text" value={approver2Position} onChange={e => setApprover2Position(e.target.value)} placeholder={DEFAULT_APPROVER_POSITIONS.approver_2} />
+                      </label>
                     </div>
 
-                    {/* 2. ผู้อำนวยการส่วนบริการ */}
-                    <div className="grid-2">
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ชื่อผู้อำนวยการส่วนบริการ:</label>
-                        <input 
-                          type="text" 
-                          value={visDirectorName} 
-                          onChange={e => setVisDirectorName(e.target.value)} 
-                          placeholder="เช่น นายพิภพ พุทธสุข"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ตำแหน่งผู้อำนวยการส่วนบริการ:</label>
-                        <input 
-                          type="text" 
-                          value={visDirectorPosition} 
-                          onChange={e => setVisDirectorPosition(e.target.value)} 
-                          placeholder="เช่น ผู้อำนวยการส่วนบริการศุลกากร"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
+                    <div className="set-sub">MY VIS</div>
+                    <div className="set-grid">
+                      {[
+                        ['นายด่าน', visChiefName, setVisChiefName, visChiefPosition, setVisChiefPosition],
+                        ['ผอ.สบศ.', visDirectorName, setVisDirectorName, visDirectorPosition, setVisDirectorPosition],
+                        ['หน.ฝบศ.2', visHeadServiceName, setVisHeadServiceName, visHeadServicePosition, setVisHeadServicePosition],
+                        ['นิติกร', visLegalName, setVisLegalName, visLegalPosition, setVisLegalPosition],
+                      ].map(([role, nameVal, setName, posVal, setPos]) => (
+                        <div key={role} style={{ display: 'contents' }}>
+                          <label className="set-field">
+                            <span>{role} — ชื่อ</span>
+                            <input type="text" value={nameVal} onChange={e => setName(e.target.value)} />
+                          </label>
+                          <label className="set-field">
+                            <span>ตำแหน่ง</span>
+                            <input type="text" value={posVal} onChange={e => setPos(e.target.value)} />
+                          </label>
+                        </div>
+                      ))}
                     </div>
-
-                    {/* 3. หัวหน้าฝ่ายบริการฯ 2 */}
-                    <div className="grid-2">
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ชื่อหัวหน้าฝ่ายบริการฯ 2:</label>
-                        <input 
-                          type="text" 
-                          value={visHeadServiceName} 
-                          onChange={e => setVisHeadServiceName(e.target.value)} 
-                          placeholder="เช่น นายพิภพ พุทธสุข"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ตำแหน่งหัวหน้าฝ่ายบริการฯ 2:</label>
-                        <input 
-                          type="text" 
-                          value={visHeadServicePosition} 
-                          onChange={e => setVisHeadServicePosition(e.target.value)} 
-                          placeholder="เช่น หัวหน้าฝ่ายบริการศุลกากรที่ 2"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
-                    </div>
-
-                    {/* 4. นิติกร */}
-                    <div className="grid-2">
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ชื่อนิติกร:</label>
-                        <input 
-                          type="text" 
-                          value={visLegalName} 
-                          onChange={e => setVisLegalName(e.target.value)} 
-                          placeholder="เช่น นายสุทิน ภูเดช"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
-                      <div className="form-group" style={{ marginBottom: 0 }}>
-                        <label style={{ fontSize: '0.85rem' }}>ตำแหน่งนิติกร:</label>
-                        <input 
-                          type="text" 
-                          value={visLegalPosition} 
-                          onChange={e => setVisLegalPosition(e.target.value)} 
-                          placeholder="เช่น นิติกรชำนาญการ"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }} 
-                        />
-                      </div>
-                    </div>
-                  </div>
+                  </section>
 
                   {/* Footer buttons row: Template (ซ้าย) | บันทึก (กลาง) | ซ่อนตั้งค่า (ขวา) */}
                   <div className="config-actions">
@@ -1208,6 +1114,9 @@ export default function Home() {
                           localStorage.setItem('approver_selection', approverSelection);
                           localStorage.setItem('approver_1_name', approver1Name);
                           localStorage.setItem('approver_2_name', approver2Name);
+                          localStorage.setItem('approver_1_position', approver1Position);
+                          localStorage.setItem('approver_2_position', approver2Position);
+                          localStorage.setItem('case_prefix', casePrefix);
                           
                           // Save VIS specific settings to localStorage
                           localStorage.setItem('vis_legal_name', visLegalName);
@@ -1227,6 +1136,9 @@ export default function Home() {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json', 'X-Device-Id': kadeeDevice() },
                               body: JSON.stringify({
+                                case_prefix: casePrefix,
+                                approver_1_position: approver1Position,
+                                approver_2_position: approver2Position,
                                 approver_1_name: approver1Name,
                                 approver_2_name: approver2Name,
                                 vis_chief_name: visChiefName,
@@ -1302,15 +1214,19 @@ export default function Home() {
               <div className="grid-2">
                 {activeSystem === 'violation' || activeSystem === 'thai_vehicle' ? (
                   <div className="form-group">
-                    <label>เลขแฟ้มคดี (หลัง ดปบ.ร.)</label>
-                    <input 
-                      type="text" 
-                      name="case_number" 
-                      value={formData.case_number} 
-                      onChange={handleInputChange} 
-                      placeholder="เช่น 1000/1.01.2569"
-                      required 
-                    />
+                    <label>เลขแฟ้มคดี</label>
+                    {/* ตัวย่อแยกช่อง สีตามธีม ค่าเริ่มต้นจากตั้งค่า (grill 2026-12-17 D1/D6) */}
+                    <div className="case-number-row">
+                      <CasePrefixInput value={formData.case_prefix} onChange={handleInputChange} placeholder={casePrefix || DEFAULT_CASE_PREFIX} />
+                      <input 
+                        type="text" 
+                        name="case_number" 
+                        value={formData.case_number} 
+                        onChange={handleInputChange} 
+                        placeholder="เช่น 1000/1.01.2569"
+                        required 
+                      />
+                    </div>
                   </div>
                 ) : (
                   <div className="form-group">

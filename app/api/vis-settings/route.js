@@ -16,8 +16,12 @@ const CAN_WRITE_LOCAL_FILE = process.env.NODE_ENV !== 'production' && !process.e
 // ค่าที่ใช้ร่วมกันทุกเครื่อง — ผู้เสนอรายงานกับการเลือก ฝคต./ฝปป. เป็นค่าส่วนตัว
 // เก็บใน localStorage ของแต่ละเครื่อง ไม่อยู่ในนี้ (หลายคนใช้แอปร่วมกัน)
 const DEFAULT_VIS_SETTINGS = {
+  // grill 2026-12-17 D6/D7: ตัวย่อหน้าเลขแฟ้มคดี + ตำแหน่ง หน.ฝคต./ฝปป. ใช้ร่วมทุกเครื่องด้วย
+  case_prefix: 'ดปบ.ร.',
   approver_1_name: 'นายวรวุฒิ สุภชัยพานิชพงศ์',
+  approver_1_position: 'หัวหน้าฝ่ายควบคุมและตรวจสอบทางศุลกากร',
   approver_2_name: 'นางสาวปิลันธนา ไตรทิพพิสมัย',
+  approver_2_position: 'หัวหน้าฝ่ายสืบสวนและปราบปราม',
   vis_chief_name: 'นายหะริน หอวัง',
   vis_chief_position: 'นายด่านศุลกากรปาดังเบซาร์',
   vis_director_name: 'นายพิภพ พุทธสุข',
@@ -32,8 +36,11 @@ const DEFAULT_VIS_SETTINGS = {
 const LEGACY_PERSONAL_FIELDS = ['approver_selection', 'proposer_name', 'proposer_position'];
 
 const FIELD_LABELS = {
+  case_prefix: 'ตัวย่อหน้าเลขแฟ้มคดี',
   approver_1_name: 'หัวหน้า ฝคต.',
+  approver_1_position: 'ตำแหน่งหัวหน้า ฝคต.',
   approver_2_name: 'หัวหน้า ฝปป.',
+  approver_2_position: 'ตำแหน่งหัวหน้า ฝปป.',
   vis_chief_name: 'ชื่อนายด่าน',
   vis_chief_position: 'ตำแหน่งนายด่าน',
   vis_director_name: 'ชื่อ ผอ.ส่วนบริการ',
@@ -63,7 +70,7 @@ async function notifySettingsChanged(before, after, changedBy) {
 
   const timeStr = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
   await sendTelegramMessage(
-    `✏️ <b>มีการเปลี่ยนชื่อในตั้งค่า (ใช้ร่วมกันทุกเครื่อง)</b>\n` +
+    `✏️ <b>มีการเปลี่ยนค่าในตั้งค่า (ใช้ร่วมกันทุกเครื่อง)</b>\n` +
     lines.join('\n') + '\n' +
     `• <b>บันทึกโดย:</b> ${escapeHtml(changedBy || 'ไม่ระบุ')}\n` +
     `• <b>เวลา:</b> ${timeStr}`
@@ -133,6 +140,9 @@ export async function POST(request) {
     if (closed) return closed;
 
     const payload = {
+      case_prefix: String(data.case_prefix ?? '').trim() || DEFAULT_VIS_SETTINGS.case_prefix,
+      approver_1_position: String(data.approver_1_position ?? '').trim() || DEFAULT_VIS_SETTINGS.approver_1_position,
+      approver_2_position: String(data.approver_2_position ?? '').trim() || DEFAULT_VIS_SETTINGS.approver_2_position,
       approver_1_name: data.approver_1_name !== undefined ? data.approver_1_name : DEFAULT_VIS_SETTINGS.approver_1_name,
       approver_2_name: data.approver_2_name !== undefined ? data.approver_2_name : DEFAULT_VIS_SETTINGS.approver_2_name,
       vis_chief_name: data.vis_chief_name || DEFAULT_VIS_SETTINGS.vis_chief_name,
