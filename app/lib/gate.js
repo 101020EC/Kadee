@@ -1,5 +1,5 @@
 // grill 2026-12-10 (customshub D134): Kadee's usage schedule on the server. settings/schedule is written by Hub › Setting ›
-// แอปพลิเคชัน › Kadeepd; Kadee only reads it (once a minute per instance) and decides by itself. Closed → upload / generate / the shared
+// แอปพลิเคชัน › Kadeepd; Kadee only reads it (on every check — customshub D150: no 60 s copy, so opening in Hub works at once) and decides by itself. Closed → upload / generate / the shared
 // names answer like an AI quota-out (429 {quota:true}) and the page shows the sad-sloth popup; each attempt goes to app_logs and
 // Telegram (≤ 5 per device per Thai day).
 import crypto from 'crypto';
@@ -8,15 +8,15 @@ import { db } from '@/app/lib/firebaseAdmin';
 import { escapeHtml, sendTelegramMessage } from '@/app/lib/logger';
 import * as S from '@/app/lib/schedule';
 
-const TTL_MS = 60 * 1000;
-let cache = null, cacheAt = 0;
+// customshub D150: read on every check (page load / upload / generate / names only). Each Vercel instance kept its own 60 s
+// copy, so after Hub opened Kadee it could still answer "closed" for up to a minute. `cache` = the last good copy, used only
+// when Firestore cannot be read.
+let cache = null;
 
-export async function loadSchedule(now = Date.now()) {
-  if (cache && now - cacheAt < TTL_MS) return cache;
+export async function loadSchedule() {
   let saved = null;
   try {
     if (db) saved = (await db.collection('settings').doc('schedule').get()).data() || null;
-    cacheAt = now;
   } catch (e) {
     console.warn('[schedule]', e.message); // keep the last good copy, else the defaults
     if (cache) return cache;
@@ -74,7 +74,7 @@ export const QUOTA_MSG = 'Free API quota limit reached — กรุณาลอ
 
 /** null = open; otherwise the 429 response to return (the attempt is already logged). */
 export async function closedResponse(request, kind, proposer = '', now = Date.now()) {
-  const s = await loadSchedule(now);
+  const s = await loadSchedule();
   if (S.statusAt(s, now).open) return null;
   await noteClosed(request, kind, proposer, now);
   return NextResponse.json({ error: QUOTA_MSG, quota: true }, { status: 429 });
@@ -82,7 +82,7 @@ export async function closedResponse(request, kind, proposer = '', now = Date.no
 
 /** Open right now? For the page to grey out ตั้งค่า — no log, no alert, no reopen date. */
 export async function isOpen(now = Date.now()) {
-  return S.statusAt(await loadSchedule(now), now).open;
+  return S.statusAt(await loadSchedule(), now).open;
 }
 
-export function _reset() { cache = null; cacheAt = 0; }
+export function _reset() { cache = null; }
